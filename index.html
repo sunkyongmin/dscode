@@ -367,6 +367,8 @@
     <h3>기록 템플릿 (과장별)</h3>
     <p class="mut" style="margin:0 0 6px">응급실 과장마다 다른 의무기록 템플릿을 등록해 두고 추천 탭에서 골라 씁니다. "약어·형식 설명"은 AI가 기록을 읽을 때 참고하므로, 본인만 쓰는 약어가 있으면 적어 두세요. 이 PC의 이 브라우저에 저장됩니다.</p>
     <div id="tplList"></div>
+    <div style="margin:8px 0 10px"><b style="font-size:14px">"->" 뒤 기본 문구</b> <span class="mut">— 상병을 Imp)에 넣거나 기록 전체를 복사할 때 "->" 뒤가 비어 있으면 자동으로 넣습니다. 비워 두면 넣지 않습니다.</span>
+      <input id="closingTxt" style="margin-top:4px" onchange="DB.settings.closing=this.value;save();toast('기본 문구를 저장했습니다')"></div>
     <input type="hidden" id="tplId">
     <label id="tplFormTitle">새 템플릿</label>
     <input id="tplName" placeholder="이름 (예: 선경민 과장, 김OO 과장 외상용)">
@@ -944,7 +946,7 @@ function ensureTpls(){if(!Array.isArray(DB.templates)||!DB.templates.length){DB.
   if(!DB.templates.some(t=>t.id===DB.settings.tplId))DB.settings.tplId=DB.templates[0].id}
 function curTpl(){ensureTpls();return DB.templates.find(t=>t.id===DB.settings.tplId)||DB.templates[0]}
 function curLegend(){const t=curTpl();return (t.legend||'').trim()||GENERIC_LEGEND}
-function renderTplSel(){ensureTpls();const sel=document.getElementById('tplSel');sel.innerHTML=DB.templates.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');sel.value=DB.settings.tplId;
+function renderTplSel(){ensureTpls();{const ci=document.getElementById('closingTxt');if(ci&&document.activeElement!==ci)ci.value=closingText()}const sel=document.getElementById('tplSel');sel.innerHTML=DB.templates.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');sel.value=DB.settings.tplId;
   const L=document.getElementById('tplList');if(L)L.innerHTML=DB.templates.map(t=>`<div class="rule"><div class="h"><div><b>${esc(t.name)}</b>${t.id===DB.settings.tplId?' <span class="tag">선택됨</span>':''}<div class="mut">${esc((t.text||'').split('\n').filter(Boolean).slice(0,4).join(' · '))} …</div></div><div><button class="btn sec sm" onclick="editTpl('${t.id}')">수정</button> <button class="btn danger sm" onclick="delTpl('${t.id}')">삭제</button></div></div></div>`).join('')}
 function selectTpl(id){DB.settings.tplId=id;save();renderTplSel()}
 function editTpl(id){const t=DB.templates.find(x=>x.id===id);if(!t)return;document.getElementById('tplId').value=t.id;document.getElementById('tplName').value=t.name;document.getElementById('tplText').value=t.text;document.getElementById('tplLegend').value=t.legend||'';document.getElementById('tplFormTitle').textContent='템플릿 수정: '+t.name;document.getElementById('tplName').scrollIntoView({behavior:'smooth',block:'center'})}
@@ -974,16 +976,20 @@ function flashNote(){const ta=document.getElementById('aiNote');const b=impBlock
   if(b){const pre=b.lines.slice(0,b.i+1).join('\n').length+1;const end=b.lines.slice(0,b.j).join('\n').length;ta.focus();ta.setSelectionRange(pre,end);
     const lh=parseFloat(getComputedStyle(ta).lineHeight)||21;ta.scrollTop=Math.max(0,b.i*lh-ta.clientHeight/3)}
   ta.style.transition='background .2s';ta.style.background='#fff7e6';setTimeout(()=>ta.style.background='',900)}
+const CLOSING_DEFAULT='검사결과 설명함. 증상 호전되어 투약 및 경과관찰하기로 함.';
+function closingText(){return typeof DB.settings.closing==='string'?DB.settings.closing.trim():CLOSING_DEFAULT}
+function fillClosing(t){const c=closingText();if(!c)return t;const L=t.split('\n');let k=-1;for(let i=L.length-1;i>=0;i--){if(/^\s*->/.test(L[i])){k=i;break}}
+  if(k<0)return t;if(L[k].replace(/^\s*->/,'').trim()||L.slice(k+1).some(x=>x.trim()))return t;L[k]='-> '+c;return L.join('\n')}
 function insertImp(imp){const ta=document.getElementById('aiNote');
   if(!impBlock(ta.value)){ta.value=ta.value.replace(/\s*$/,'')+'\n\nImp)\n'+imp;toast('Imp)가 없어 기록 끝에 추가했습니다')}
   else{ta.value=fillImp(ta.value,imp);toast('Imp) 아래에 넣었습니다')}
-  flashNote()}
+  ta.value=fillClosing(ta.value);flashNote()}
 function addImpLine(line){const ta=document.getElementById('aiNote');let b=impBlock(ta.value);
   if(!b){ta.value=ta.value.replace(/\s*$/,'')+'\n\nImp)';b=impBlock(ta.value)}
   const cur=b.lines.slice(b.i+1,b.j);if(cur.includes(line)){toast('이미 들어 있습니다');flashNote();return}
   let arr=[...cur];if(line.startsWith('(주)'))arr=[line,...arr.filter(x=>!x.startsWith('(주)'))];else if(line.startsWith('(부)')){const k=arr.findIndex(x=>/^R\/O/i.test(x));k<0?arr.push(line):arr.splice(k,0,line)}else arr.push(line);
-  ta.value=[...b.lines.slice(0,b.i+1),...arr,...b.lines.slice(b.j)].join('\n');toast('Imp)에 추가: '+line);flashNote()}
-function copyNote(){const ta0=document.getElementById('aiNote');ta0.value=tidyNote(ta0.value);const v=ta0.value;if(!v.trim()){toast('입력창이 비어 있습니다');return}resLogFinal(v);copyText(v);toast('기록 전체 복사됨 — EMR에 붙여넣으세요')}
+  ta.value=fillClosing([...b.lines.slice(0,b.i+1),...arr,...b.lines.slice(b.j)].join('\n'));toast('Imp)에 추가: '+line);flashNote()}
+function copyNote(){const ta0=document.getElementById('aiNote');ta0.value=fillClosing(tidyNote(ta0.value));const v=ta0.value;if(!v.trim()){toast('입력창이 비어 있습니다');return}resLogFinal(v);copyText(v);toast('기록 전체 복사됨 — EMR에 붙여넣으세요')}
 function copyFullNote(imp){
   const ta=document.getElementById('aiNote');const out=fillImp(ta.value,imp);
   if(out===null){copyText(imp);toast('기록에 Imp)가 없어 진단명만 복사했습니다');return}
