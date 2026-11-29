@@ -367,7 +367,7 @@
     <h3>기록 템플릿 (과장별)</h3>
     <p class="mut" style="margin:0 0 6px">응급실 과장마다 다른 의무기록 템플릿을 등록해 두고 추천 탭에서 골라 씁니다. "약어·형식 설명"은 AI가 기록을 읽을 때 참고하므로, 본인만 쓰는 약어가 있으면 적어 두세요. 이 PC의 이 브라우저에 저장됩니다.</p>
     <div id="tplList"></div>
-    <div style="margin:8px 0 10px"><b style="font-size:14px">"->" 뒤 기본 문구</b> <span class="mut">— 상병을 Imp)에 넣거나 기록 전체를 복사할 때 "->" 뒤가 비어 있으면 자동으로 넣습니다. 비워 두면 넣지 않습니다.</span>
+    <div style="margin:8px 0 10px"><b style="font-size:14px">"->" 뒤 기본 문구 (공통)</b> <span class="mut">— 상병을 Imp)에 넣거나 기록 전체를 복사할 때 "->" 뒤가 비어 있으면 자동으로 넣습니다. 비워 두면 넣지 않습니다.</span>
       <input id="closingTxt" style="margin-top:4px" onchange="DB.settings.closing=this.value;save();toast('기본 문구를 저장했습니다')"></div>
     <input type="hidden" id="tplId">
     <label id="tplFormTitle">새 템플릿</label>
@@ -376,6 +376,7 @@
     <textarea id="tplText" style="min-height:220px;font-size:14px;line-height:1.5" placeholder="CC)&#10;onset)&#10;..."></textarea>
     <label>약어·형식 설명 (선택 — AI에게 전달됨)</label>
     <textarea id="tplLegend" style="min-height:80px;font-size:13px" placeholder="예: PEx) 다음에 검사 결과, 그다음 Imp), -> 다음은 최종 코멘트. A/N/V/D/C = anorexia/nausea/vomiting/diarrhea/constipation"></textarea>
+    <input id="tplClosing" style="margin-top:6px" placeholder="이 템플릿의 &quot;->&quot; 뒤 기본 문구 (비우면 위의 공통 문구 사용)">
     <div class="row">
       <button class="btn" onclick="saveTpl()">저장</button>
       <button class="btn sec" onclick="tplFromInput()">추천 탭 입력창 내용 가져오기</button>
@@ -907,6 +908,7 @@ Imp)
 const LEGEND_DEFAULT0=`기록 형식: CC) 주호소, onset) 발병시각(예: 1DA 21:00 = 1일 전 21시, DA = days ago), PMHx) 과거력, DM/HTN/DL 당뇨/고혈압/이상지질혈증, OP 수술력, PI) 현병력, ROS) 계통문진, PEx) 신체진찰, PEx) 다음 Results) 아래에 검사 결과(V/S, EKG, X-ray, Lab, CT 등), 그다음 Imp) 추정진단(상병), "->" 다음은 최종 코멘트(결과 설명, 투약, 퇴실·외래·입원 계획)
 활력징후: V/S는 혈압 체온 맥박 호흡 산소포화도 순(예: "V/S: 133/74 38 98 20 98" = BP 133/74, BT 38℃, PR 98, RR 20, SpO2 98%). 경증 환자는 산소포화도를 재지 않아 마지막 값이 비어 있을 수 있음(측정 안 함이지 이상 아님)
 약어: C/S/R = cough/sputum/rhinorrhea, A/N/V/D/C = anorexia/nausea/vomiting/diarrhea/constipation, PI- s exudate = pharyngeal injection 없음·삼출물 없음, RHB s murmur = regular heart beat without murmur, CBS = clear breath sound, abd T/RT = abdominal tenderness/rebound tenderness, CVAT = costovertebral angle tenderness, s = without, c = with, (-) 음성, (+) 양성`;
+const TRAUMA_CLOSING='suture done w/o complication, medication and OS f/u';
 const TRAUMA_TEMPLATE=`CC)
 onset)
 
@@ -946,15 +948,15 @@ function ensureTpls(){if(!Array.isArray(DB.templates)||!DB.templates.length){DB.
   if(!DB.templates.some(t=>t.id===DB.settings.tplId))DB.settings.tplId=DB.templates[0].id}
 function curTpl(){ensureTpls();return DB.templates.find(t=>t.id===DB.settings.tplId)||DB.templates[0]}
 function curLegend(){const t=curTpl();return (t.legend||'').trim()||GENERIC_LEGEND}
-function renderTplSel(){ensureTpls();{const ci=document.getElementById('closingTxt');if(ci&&document.activeElement!==ci)ci.value=closingText()}const sel=document.getElementById('tplSel');sel.innerHTML=DB.templates.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');sel.value=DB.settings.tplId;
+function renderTplSel(){ensureTpls();{const ci=document.getElementById('closingTxt');if(ci&&document.activeElement!==ci)ci.value=closingText(true)}const sel=document.getElementById('tplSel');sel.innerHTML=DB.templates.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');sel.value=DB.settings.tplId;
   const L=document.getElementById('tplList');if(L)L.innerHTML=DB.templates.map(t=>`<div class="rule"><div class="h"><div><b>${esc(t.name)}</b>${t.id===DB.settings.tplId?' <span class="tag">선택됨</span>':''}<div class="mut">${esc((t.text||'').split('\n').filter(Boolean).slice(0,4).join(' · '))} …</div></div><div><button class="btn sec sm" onclick="editTpl('${t.id}')">수정</button> <button class="btn danger sm" onclick="delTpl('${t.id}')">삭제</button></div></div></div>`).join('')}
 function selectTpl(id){DB.settings.tplId=id;save();renderTplSel()}
-function editTpl(id){const t=DB.templates.find(x=>x.id===id);if(!t)return;document.getElementById('tplId').value=t.id;document.getElementById('tplName').value=t.name;document.getElementById('tplText').value=t.text;document.getElementById('tplLegend').value=t.legend||'';document.getElementById('tplFormTitle').textContent='템플릿 수정: '+t.name;document.getElementById('tplName').scrollIntoView({behavior:'smooth',block:'center'})}
-function resetTplForm(){['tplId','tplName','tplText','tplLegend'].forEach(i=>document.getElementById(i).value='');document.getElementById('tplFormTitle').textContent='새 템플릿'}
+function editTpl(id){const t=DB.templates.find(x=>x.id===id);if(!t)return;document.getElementById('tplId').value=t.id;document.getElementById('tplName').value=t.name;document.getElementById('tplText').value=t.text;document.getElementById('tplLegend').value=t.legend||'';document.getElementById('tplClosing').value=t.closing||'';document.getElementById('tplFormTitle').textContent='템플릿 수정: '+t.name;document.getElementById('tplName').scrollIntoView({behavior:'smooth',block:'center'})}
+function resetTplForm(){['tplId','tplName','tplText','tplLegend','tplClosing'].forEach(i=>document.getElementById(i).value='');document.getElementById('tplFormTitle').textContent='새 템플릿'}
 function tplFromInput(){const v=document.getElementById('aiNote').value;if(!v.trim()){toast('추천 탭 입력창이 비어 있습니다');return}document.getElementById('tplText').value=v}
-function saveTpl(){const name=document.getElementById('tplName').value.trim(),text=document.getElementById('tplText').value,legend=document.getElementById('tplLegend').value.trim(),id=document.getElementById('tplId').value;
+function saveTpl(){const name=document.getElementById('tplName').value.trim(),text=document.getElementById('tplText').value,legend=document.getElementById('tplLegend').value.trim(),closing=document.getElementById('tplClosing').value.trim(),id=document.getElementById('tplId').value;
   if(!name||!text.trim()){toast('이름과 내용을 입력하세요');return}
-  if(id){const t=DB.templates.find(x=>x.id===id);if(t){t.name=name;t.text=text;t.legend=legend}}else{const t={id:uid(),name,text,legend};DB.templates.push(t);DB.settings.tplId=t.id}
+  if(id){const t=DB.templates.find(x=>x.id===id);if(t){t.name=name;t.text=text;t.legend=legend;t.closing=closing}}else{const t={id:uid(),name,text,legend,closing};DB.templates.push(t);DB.settings.tplId=t.id}
   save();resetTplForm();renderTplSel();toast('템플릿 저장됨')}
 function delTpl(id){if(DB.templates.length<=1){toast('템플릿이 하나는 있어야 합니다');return}const t=DB.templates.find(x=>x.id===id);if(!confirm(`"${t.name}" 템플릿을 삭제할까요?`))return;DB.templates=DB.templates.filter(x=>x.id!==id);if(DB.settings.tplId===id)DB.settings.tplId=DB.templates[0].id;save();renderTplSel()}
 function copyTemplate(){copyText(curTpl().text);toast('템플릿 복사됨 — EMR에 붙여넣으세요')}
@@ -977,7 +979,7 @@ function flashNote(){const ta=document.getElementById('aiNote');const b=impBlock
     const lh=parseFloat(getComputedStyle(ta).lineHeight)||21;ta.scrollTop=Math.max(0,b.i*lh-ta.clientHeight/3)}
   ta.style.transition='background .2s';ta.style.background='#fff7e6';setTimeout(()=>ta.style.background='',900)}
 const CLOSING_DEFAULT='검사결과 설명함. 증상 호전되어 투약 및 경과관찰하기로 함.';
-function closingText(){return typeof DB.settings.closing==='string'?DB.settings.closing.trim():CLOSING_DEFAULT}
+function closingText(global){if(!global){const t=curTpl();if(t&&t.closing&&t.closing.trim())return t.closing.trim()}return typeof DB.settings.closing==='string'?DB.settings.closing.trim():CLOSING_DEFAULT}
 function fillClosing(t){const c=closingText();if(!c)return t;const L=t.split('\n');let k=-1;for(let i=L.length-1;i>=0;i--){if(/^\s*->/.test(L[i])){k=i;break}}
   if(k<0)return t;if(L[k].replace(/^\s*->/,'').trim()||L.slice(k+1).some(x=>x.trim()))return t;L[k]='-> '+c;return L.join('\n')}
 function insertImp(imp){const ta=document.getElementById('aiNote');
@@ -1290,7 +1292,8 @@ function migrateLegend(){const L=DB.settings.legend;if(L&&(L.includes('"->" 아�
       t=t.replace(/^V\/S:[ \t]*\n/m,'').replace(/^Lab:[ \t]*\n/m,'');
       tr.text=t;if(tr.legend&&!tr.legend.includes('SMC ='))tr.legend=tr.legend.replace(', Wound) 상처 부위',', SMC = sensory·motor·circulation, Wound) 상처 부위');tr.v2=1}
       if(tr&&!tr.v3){tr.text=tr.text.replace(/^Wound\) 부위 \/ 형태 \/ 크기 cm[ \t]*\n/m,'').replace(/^tenderness\/swelling\)[ \t]*\n/m,'').replace(/^ROM\)[ \t]*\n/m,'').replace(/^(SMC intact)[ \t]*\n(?!\n)/m,'$1\n\n');tr.v3=1}}
-    if(!DB.settings.traumaAdded){if(!DB.templates.some(x=>x.id==='trauma'))DB.templates.push({id:'trauma',name:'선경민 과장 — 외상',text:TRAUMA_TEMPLATE,legend:LEGEND_DEFAULT});DB.settings.traumaAdded=1}
+    {const tr=DB.templates.find(x=>x.id==='trauma');if(tr&&!tr.closingSet){if(!tr.closing)tr.closing=TRAUMA_CLOSING;tr.closingSet=1}}
+    if(!DB.settings.traumaAdded){if(!DB.templates.some(x=>x.id==='trauma'))DB.templates.push({id:'trauma',name:'선경민 과장 — 외상',text:TRAUMA_TEMPLATE,legend:LEGEND_DEFAULT,closing:TRAUMA_CLOSING,closingSet:1});DB.settings.traumaAdded=1}
     if(!d.noInitial){d.text=d.text.replace(/^Initial V\/S:/m,'V/S:');d.noInitial=1}
     if(!d.resultsHdr){if(!/^\s*results\)/im.test(d.text))d.text=d.text.replace(/\n((?:Initial )?V\/S:)/,'\nResults)\n$1');if(d.legend)d.legend=d.legend.replace('PEx) 다음에 검사 결과(','PEx) 다음 Results) 아래에 검사 결과(');d.resultsHdr=1}
     if(!d.noEkg){d.text=d.text.replace(/\nEKG:[ \t]*(?=\n)/,'');d.noEkg=1}
