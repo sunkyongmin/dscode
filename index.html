@@ -890,7 +890,7 @@ PI- s exudate
 CBS s rale, wheezing, crackle
 soft and flat abdomen
 normoactive bowel sound
-abd T/RT(-/-) site: 
+abd T/RT(-/-)
 CVAT(-/-)
 
 Results)
@@ -1271,12 +1271,12 @@ async function callClaude(system,user,maxTokens,modelOverride){
 /* ---------- 설정 ---------- */
 function migrateLegend(){const L=DB.settings.legend;if(L&&(L.includes('"->" 아래는 처치')||L.includes('A/N/V/D/R')||!L.includes('DA = days ago'))){DB.settings.legend='';save()}
   ensureTpls();const d=DB.templates.find(t=>t.id==='default');if(d){if(d.name==='기본 템플릿')d.name='선경민 과장';if(!/V\/S/.test(d.text)&&d.text.includes('A/N/V/D/'))d.text=NOTE_TEMPLATE;if(d.legend&&d.legend.includes('SpO2 98%)')&&!d.legend.includes('경증 환자는 산소포화도'))d.legend=d.legend.replace('SpO2 98%)','SpO2 98%). 경증 환자는 산소포화도를 재지 않아 마지막 값이 비어 있을 수 있음(측정 안 함이지 이상 아님)');
+    if(!d.noSite){d.text=d.text.replace(/^abd T\/RT\(-\/-\) site:[ \t]*$/m,'abd T/RT(-/-)');d.noSite=1}
     if(!d.noRHB){d.text=d.text.replace(/^RHB s murmur[ \t]*\n/m,'');d.noRHB=1}
     if(!d.tplV2){let t=d.text;
       if(!/^Med\(/m.test(t))t=t.replace(/^(OP\([^\n]*\))[ \t]*$/m,'$1\nMed(-)');
       if(!/^H\/A/m.test(t))t=t.replace(/^(fever-[^\n]*)$/m,'$1\nH/A- dizziness-');
       if(!/GCS/.test(t))t=t.replace(/^PEx\)[ \t]*$/m,'PEx)\nAlert, GCS 15');
-      t=t.replace(/^abd T\/RT\(-\/-\)[ \t]*$/m,'abd T/RT(-/-) site: ');
       d.text=t;if(d.legend&&!d.legend.includes('추가 약어:'))d.legend=d.legend+'\n'+LEGEND_ADD;d.tplV2=1}
     {const tr=DB.templates.find(x=>x.id==='trauma');if(tr&&!tr.v2){let t=tr.text;
       t=t.replace(/^Injury\) 시각 \/ 장소 \/ 기전[^\n]*\n/m,'');
