@@ -1180,7 +1180,14 @@ function repairJSON(t){ // 잘린 JSON을 마지막 완결된 항목까지 살�
 function childCodes(code){code=norm(code);return KCD.filter(r=>r[0]!==code&&r[0].startsWith(code)).slice(0,8)}
 function localFix(j,ctx){ // AI 재호출 없이 고칠 수 있는 것: 불완전코드·좌우 불일치 → 상세불명 세분류, 근거 없는 r/o 삭제
   const notes=[];const unspec=c=>{const ch=KCD.filter(r=>r[0]!==c&&r[0].startsWith(c)&&!(r[3]||'').includes('I'));return ch.find(r=>/상세불명/.test(r[1]))||(ch.length===1?ch[0]:null)};
-  const fixOne=d=>{if(!d||!d.code)return;const c=norm(d.code);if(!KMAP[c])return;
+  let c2;const sq=x=>(x||'').replace(/[\s,·()]/g,'');
+  const fixOne=d=>{if(!d||!d.code)return;const c=norm(d.code);
+    if(!KMAP[c]){ // 코드표에 없는 코드: 같은 4자리 아래에서 진단명이 맞는 세분류, 없으면 상세불명 세분류
+      const pool=KCD.filter(r=>r[0].length>=4&&r[0].startsWith(c.slice(0,4))&&!(r[3]||'').includes('I'));const n=sq(d.name);
+      let hit=n&&pool.find(r=>sq(r[1])===n);if(!hit&&n){const part=pool.filter(r=>sq(r[1]).includes(n)||n.includes(sq(r[1])));if(part.length===1)hit=part[0]}
+      if(!hit&&KMAP[c.slice(0,4)])hit=unspec(c.slice(0,4));
+      if(hit){notes.push(`${c}는 상병마스터에 없는 코드 → ${hit[0]} ${hit[1]}`);d.code=hit[0];d.name=hit[1];c2=hit[0]}
+      return}
     if(kflags(c).includes('I')){const u=unspec(c);if(u){notes.push(`${c} 불완전코드 → ${u[0]} ${u[1]}`);d.code=u[0];d.name=u[1]}return}
     const en=KMAP[c][2]||'';const side=/\bright\b|\bleft\b/i.test(en);
     const wantSide=n=>/우측|오른|^\s*우|\b우[상하]|\bright\b|\brt\.?\s/i.test(n||'')?'R':/좌측|왼|^\s*좌|\b좌[상하]|\bleft\b|\blt\.?\s/i.test(n||'')?'L':'';
