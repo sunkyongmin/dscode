@@ -907,7 +907,7 @@ Imp)
 const LEGEND_DEFAULT0=`기록 형식: CC) 주호소, onset) 발병시각(예: 1DA 21:00 = 1일 전 21시, DA = days ago), PMHx) 과거력, DM/HTN/DL 당뇨/고혈압/이상지질혈증, OP 수술력, PI) 현병력, ROS) 계통문진, PEx) 신체진찰, PEx) 다음 Results) 아래에 검사 결과(V/S, EKG, X-ray, Lab, CT 등), 그다음 Imp) 추정진단(상병), "->" 다음은 최종 코멘트(결과 설명, 투약, 퇴실·외래·입원 계획)
 활력징후: V/S는 혈압 체온 맥박 호흡 산소포화도 순(예: "V/S: 133/74 38 98 20 98" = BP 133/74, BT 38℃, PR 98, RR 20, SpO2 98%). 경증 환자는 산소포화도를 재지 않아 마지막 값이 비어 있을 수 있음(측정 안 함이지 이상 아님)
 약어: C/S/R = cough/sputum/rhinorrhea, A/N/V/D/C = anorexia/nausea/vomiting/diarrhea/constipation, PI- s exudate = pharyngeal injection 없음·삼출물 없음, RHB s murmur = regular heart beat without murmur, CBS = clear breath sound, abd T/RT = abdominal tenderness/rebound tenderness, CVAT = costovertebral angle tenderness, s = without, c = with, (-) 음성, (+) 양성`;
-const TRAUMA_CLOSING='suture done w/o complication, medication and OS f/u';
+const TRAUMA_CLOSING='검사결과 설명함. 투약 및 경과관찰.';
 const TRAUMA_TEMPLATE=`CC)
 onset)
 
@@ -1296,6 +1296,7 @@ function migrateLegend(){const L=DB.settings.legend;if(L&&(L.includes('"->" 아�
       tr.text=t;if(tr.legend&&!tr.legend.includes('SMC ='))tr.legend=tr.legend.replace(', Wound) 상처 부위',', SMC = sensory·motor·circulation, Wound) 상처 부위');tr.v2=1}
       if(tr&&!tr.v3){tr.text=tr.text.replace(/^Wound\) 부위 \/ 형태 \/ 크기 cm[ \t]*\n/m,'').replace(/^tenderness\/swelling\)[ \t]*\n/m,'').replace(/^ROM\)[ \t]*\n/m,'').replace(/^(SMC intact)[ \t]*\n(?!\n)/m,'$1\n\n');tr.v3=1}}
     {const tr=DB.templates.find(x=>x.id==='trauma');if(tr&&!tr.closingSet){if(!tr.closing)tr.closing=TRAUMA_CLOSING;tr.closingSet=1}}
+    {const tr=DB.templates.find(x=>x.id==='trauma');if(tr&&!tr.closing2){if(!tr.closing||tr.closing==='suture done w/o complication, medication and OS f/u')tr.closing=TRAUMA_CLOSING;tr.closing2=1}}
     {const tr=DB.templates.find(x=>x.id==='trauma');if(tr&&!tr.v4){if(!/bony tenderness/.test(tr.text))tr.text=tr.text.replace(/^(SMC intact)[ \t]*$/m,'$1\nno bony tenderness\nno swelling, no laceration, no bleeding');tr.v4=1}}
     if(!DB.settings.traumaAdded){if(!DB.templates.some(x=>x.id==='trauma'))DB.templates.push({id:'trauma',name:'선경민 과장 — 외상',text:TRAUMA_TEMPLATE,legend:LEGEND_DEFAULT,closing:TRAUMA_CLOSING,closingSet:1});DB.settings.traumaAdded=1}
     if(!d.noInitial){d.text=d.text.replace(/^Initial V\/S:/m,'V/S:');d.noInitial=1}
